@@ -661,6 +661,12 @@ if [ "$1" = "--summary" ] || [ "$1" = "--all" ]; then
         export ENABLE_OVMS_LLM_SUMMARY_GPU="false"        
     fi
 
+    # Gaudi takes priority over VLM GPU — they are mutually exclusive
+    if [ "$ENABLE_GAUDI" = true ] && [ "$ENABLE_VLM_GPU" = true ]; then
+        echo -e "${YELLOW}Both ENABLE_GAUDI and ENABLE_VLM_GPU are set. Using Gaudi (disabling VLM GPU).${NC}"
+        export ENABLE_VLM_GPU="false"
+    fi
+
     # If OVMS is to be used for summarization, set up the environment variables and compose files accordingly
     if [ "$ENABLE_OVMS_LLM_SUMMARY" = true ] || [ "$ENABLE_OVMS_LLM_SUMMARY_GPU" = true ]; then
         echo -e "[ovms-service] ${BLUE}Using OVMS for generating final summary for the video${NC}"
@@ -740,6 +746,15 @@ if [ "$1" = "--summary" ] || [ "$1" = "--all" ]; then
         export PM_MULTI_FRAME_COUNT=6
         export WORKERS=1        
         echo -e "[vlm-openvino-serving] ${BLUE}Using VLM for summarization on GPU${NC}"
+    elif [ "$ENABLE_GAUDI" = true ]; then
+        export VLM_HOST=vlm-gaudi
+        export VLM_ENDPOINT=http://${VLM_HOST}:8000/v1
+        export LLM_SUMMARIZATION_API=http://${VLM_HOST}:8000/v1
+        export PM_VLM_CONCURRENT=${PM_VLM_CONCURRENT:-2}
+        export PM_LLM_CONCURRENT=${PM_LLM_CONCURRENT:-2}
+        export PM_MULTI_FRAME_COUNT=${PM_MULTI_FRAME_COUNT:-12}
+        APP_COMPOSE_FILE="$APP_COMPOSE_FILE -f docker/compose.gaudi.yaml"
+        echo -e "[vlm-gaudi] ${BLUE}Using Gaudi vLLM for summarization on HPU${NC}"
     else
         export VLM_DEVICE=CPU
         echo -e "[vlm-openvino-serving] ${BLUE}Using VLM for summarization on CPU${NC}"

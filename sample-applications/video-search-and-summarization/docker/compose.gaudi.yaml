@@ -1,0 +1,93 @@
+# Copyright (C) 2025 Intel Corporation
+# SPDX-License-Identifier: Apache-2.0
+#
+# Gaudi vLLM overlay — replaces vlm-openvino-serving with a Gaudi-accelerated
+# vLLM instance serving the same VLM model via an OpenAI-compatible API.
+#
+# Usage:
+#   docker compose -f compose.base.yaml -f compose.summary.yaml \
+#                  -f compose.gaudi.yaml up -d
+#
+# The overlay:
+#   1. Moves vlm-openvino-serving to the "openvino" profile so it won't start.
+#   2. Defines vlm-gaudi running vLLM on Habana Gaudi with the same /v1 API.
+#   3. Overrides pipeline-manager's depends_on to wait for vlm-gaudi.
+
+services:
+  # ── Disable the OpenVINO VLM (move to a profile so it never starts) ────────
+  vlm-openvino-serving:
+    profiles:
+      - openvino
+
+  # ── Pipeline-manager: depend on vlm-gaudi instead ─────────────────────────
+  pipeline-manager:
+    depends_on:
+      vlm-openvino-serving:
+        condition: service_started
+        required: false
+      vlm-gaudi:
+        condition: service_healthy
+      video-ingestion:
+        condition: service_healthy
+      rabbitmq-service:
+        condition: service_healthy
+      audio-analyzer:
+        condition: service_healthy
+
+  # ── Gaudi vLLM service ────────────────────────────────────────────────────
+  vlm-gaudi:
+    image: vault.habana.ai/gaudi-docker/1.23.0/ubuntu24.04/habanalabs/vllm-plugin-upstream-2.9.0:latest
+    privileged: true
+    ipc: host
+    ports:
+      - "${VLM_HOST_PORT:-9766}:8000"
+    environment:
+      # ── Proxy settings ──
+      no_proxy: ${no_proxy:-},localhost
+      http_proxy: ${http_proxy:-}
+      https_proxy: ${https_proxy:-}
+      # ── Habana / HPU settings ──
+      HABANA_VISIBLE_DEVICES: ${HABANA_VISIBLE_DEVICES:-all}
+      OMPI_MCA_btl_vader_single_copy_mechanism: none
+      PT_HPU_ENABLE_LAZY_COLLECTIVES: "true"
+      PT_HPU_LAZY_MODE: "0"
+      # ── vLLM settings ──
+      VLLM_USE_V1: "1"
+      VLLM_ENGINE_ITERATION_TIMEOUT_S: "3600"
+      VLLM_RPC_TIMEOUT: "100000"
+      VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
+      VLLM_EXPONENTIAL_BUCKETING: "true"
+      VLLM_SKIP_WARMUP: ${VLLM_SKIP_WARMUP:-false}
+      HUGGING_FACE_HUB_TOKEN: ${HUGGINGFACE_TOKEN:-}
+    cap_add:
+      - SYS_NICE
+    shm_size: "16g"
+    command:
+      - python
+      - -m
+      - vllm.entrypoints.openai.api_server
+      - --model
+      - ${VLM_MODEL_NAME:-Qwen/Qwen2.5-VL-3B-Instruct}
+      - --max-model-len
+      - "${GAUDI_MAX_MODEL_LEN:-4096}"
+      - --tensor-parallel-size
+      - "${GAUDI_TP_SIZE:-1}"
+      - --dtype
+      - bfloat16
+      - --block-size
+      - "128"
+      - --max-num-seqs
+      - "${GAUDI_MAX_NUM_SEQS:-64}"
+      - --gpu-memory-utilization
+      - "0.95"
+      - --no-enable-prefix-caching
+      - --trust-remote-code
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 80
+      start_period: 120s
+    networks:
+      - vs_network
