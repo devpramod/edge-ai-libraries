@@ -21,8 +21,10 @@ ENABLE_GAUDI=${ENABLE_GAUDI:-false}
 
 if [ "$ENABLE_GAUDI" = true ]; then
     export VLM_HOST=vlm-gaudi
+    export VLM_MODEL_NAME=${VLM_MODEL_NAME:-Qwen/Qwen2.5-VL-7B-Instruct}
+    export HF_TOKEN=${HF_TOKEN:-}
     GAUDI_COMPOSE="-f docker/compose.gaudi.yaml"
-    echo "[gaudi] VLM_HOST overridden to vlm-gaudi"
+    echo "[gaudi] VLM_HOST=vlm-gaudi, model=$VLM_MODEL_NAME"
 else
     GAUDI_COMPOSE=""
 fi

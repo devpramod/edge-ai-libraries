@@ -750,11 +750,13 @@ if [ "$1" = "--summary" ] || [ "$1" = "--all" ]; then
         export VLM_HOST=vlm-gaudi
         export VLM_ENDPOINT=http://${VLM_HOST}:8000/v1
         export LLM_SUMMARIZATION_API=http://${VLM_HOST}:8000/v1
+        export VLM_MODEL_NAME=${VLM_MODEL_NAME:-Qwen/Qwen2.5-VL-7B-Instruct}
+        export HF_TOKEN=${HF_TOKEN:-}
         export PM_VLM_CONCURRENT=${PM_VLM_CONCURRENT:-2}
         export PM_LLM_CONCURRENT=${PM_LLM_CONCURRENT:-2}
         export PM_MULTI_FRAME_COUNT=${PM_MULTI_FRAME_COUNT:-12}
         APP_COMPOSE_FILE="$APP_COMPOSE_FILE -f docker/compose.gaudi.yaml"
-        echo -e "[vlm-gaudi] ${BLUE}Using Gaudi vLLM for summarization on HPU${NC}"
+        echo -e "[vlm-gaudi] ${BLUE}Using Gaudi vLLM ($VLM_MODEL_NAME) for summarization on HPU${NC}"
     else
         export VLM_DEVICE=CPU
         echo -e "[vlm-openvino-serving] ${BLUE}Using VLM for summarization on CPU${NC}"
