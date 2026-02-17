@@ -30,6 +30,7 @@ else
 fi
 
 # These are normally set by setup.sh --summary but not --setenv
+export VLM_ENDPOINT=http://$VLM_HOST:8000/v1
 export LLM_SUMMARIZATION_API=http://$VLM_HOST:8000/v1
 export APP_FEATURE_MUX=SUMMARY_SEARCH
 export SUMMARY_FEATURE=FEATURE_ON

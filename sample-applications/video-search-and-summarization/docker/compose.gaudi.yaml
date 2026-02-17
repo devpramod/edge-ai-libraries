@@ -94,6 +94,8 @@ services:
       - --use-padding-aware-scheduling
       - --disable-log-requests
       - --trust-remote-code
+      - --limit-mm-per-prompt
+      - "image=${GAUDI_MAX_IMAGES_PER_PROMPT:-16}"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]

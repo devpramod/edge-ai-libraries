@@ -182,22 +182,12 @@ export class VlmService {
 
       let content: any[];
 
-      if (imageUri.length === 1) {
-        // Single image case
-        content = [
-          {
-            type: 'image_url',
-            image_url: { url: imageUri[0] },
-          },
-        ];
-      } else {
-        content = [
-          {
-            type: 'video',
-            video: imageUri.map((url) => url),
-          },
-        ];
-      }
+      // Send each frame as a separate image_url entry.
+      // This is compatible with both OpenVINO and vLLM OpenAI-compatible APIs.
+      content = imageUri.map((url) => ({
+        type: 'image_url',
+        image_url: { url },
+      }));
 
       const messages: any[] = [
         {

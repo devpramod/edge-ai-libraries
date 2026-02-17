@@ -234,7 +234,8 @@ describe('VlmService', () => {
             role: 'user',
             content: [
       { type: 'text', text: userQuery },
-      { type: 'video', video: ['https://example.com/image1.jpg', 'https://example.com/image2.jpg'] },
+      { type: 'image_url', image_url: { url: 'https://example.com/image1.jpg' } },
+      { type: 'image_url', image_url: { url: 'https://example.com/image2.jpg' } },
             ],
           },
         ],
