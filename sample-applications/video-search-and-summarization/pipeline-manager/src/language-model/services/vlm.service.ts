@@ -172,6 +172,33 @@ export class VlmService {
     return { device, model: this.model };
   }
 
+  /**
+   * Sanitize model output by removing known Qwen2.5 tokenizer artifacts.
+   * The Qwen2.5 tokenizer can produce garbage tokens like "addCriterion"
+   * (a Java/MyBatis method name from training data) when the model enters
+   * a degenerate state. This strips such artifacts from the output.
+   */
+  private sanitizeResponse(text: string | null): string | null {
+    if (!text) return text;
+    // Strip known Qwen2.5 tokenizer artifacts
+    let cleaned = text
+      .replace(/\s*addCriterion\b/g, '')
+      .replace(/[\uFFFD]/g, '') // Unicode replacement characters
+      .replace(/[\u4E00-\u9FFF]/g, '') // Strip unexpected CJK artifacts in English captions
+      .replace(/\n{3,}/g, '\n\n') // Collapse excessive newlines
+      .trim();
+    // Remove trailing incomplete sentences (ending with a lone article/preposition)
+    cleaned = cleaned.replace(/\s+[A-Z]?[a-z]{0,3}\s*$/, (match) => {
+      // Only strip if it looks like a cut-off word (1-3 chars at end of text)
+      const word = match.trim();
+      if (['A', 'An', 'The', 'In', 'On', 'At', 'To', 'As', 'Of'].includes(word)) {
+        return '';
+      }
+      return match;
+    });
+    return cleaned || null;
+  }
+
   public async imageInference(
     userQuery: string,
     imageUri: string[],
@@ -207,7 +234,7 @@ export class VlmService {
       let result: string | null = null;
 
       if (completions.choices.length > 0) {
-        result = completions.choices[0].message.content;
+        result = this.sanitizeResponse(completions.choices[0].message.content);
       }
 
       this.$inferenceCount.decrementVlmProcessCount();

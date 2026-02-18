@@ -9,6 +9,7 @@ export interface CompletionQueryParams {
   frequency_penalty?: number;
   do_sample?: boolean;
   seed?: number;
+  stop?: string[];
 }
 
 export interface ChatQueryParams extends CompletionQueryParams {

@@ -356,6 +356,20 @@ export class LlmService {
     }
   }
 
+  /**
+   * Sanitize model output by removing known Qwen2.5 tokenizer artifacts.
+   */
+  private sanitizeResponse(text: string | null): string | null {
+    if (!text) return text;
+    let cleaned = text
+      .replace(/\s*addCriterion\b/g, '')
+      .replace(/[\uFFFD]/g, '')
+      .replace(/[\u4E00-\u9FFF]/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    return cleaned || null;
+  }
+
   private getChatCompletions(userQuery: string, stream: boolean) {
     return this.client.chat.completions.create({
       messages: [{ role: 'user', content: userQuery }],
@@ -374,7 +388,7 @@ export class LlmService {
     ) as APIPromise<ChatCompletion>;
 
     return from(chatCompletions).pipe(
-      map((res) => res.choices[0].message.content ?? null),
+      map((res) => this.sanitizeResponse(res.choices[0].message.content ?? null)),
     );
   }
 
@@ -446,7 +460,7 @@ export class LlmService {
         ...this.defaultParams(),
       });
 
-      const result = chatCompletion.choices[0].message.content;
+      const result = this.sanitizeResponse(chatCompletion.choices[0].message.content);
       const endTime = Date.now();
       const timeTaken = (endTime - startTime) / 1000;
       console.log(

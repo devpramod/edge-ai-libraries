@@ -35,6 +35,8 @@ export class ChunkingService {
 
   subs = new Subscription();
 
+  private readonly maxCaptionRetries = 12;
+
   constructor(
     private $config: ConfigService,
     private $state: StateService,
@@ -200,9 +202,11 @@ export class ChunkingService {
 
               this.subs.add(
                 from(
-                  this.$vlm.imageInference(
+                  this.imageInferenceWithRetry(
                     prompt,
                     queryData.map((el) => el.imageUrl),
+                    stateId,
+                    queryData.map((el) => el.frameData.frameId),
                   ),
                 ).subscribe({
                   next: (res: string | null) => {
@@ -212,6 +216,14 @@ export class ChunkingService {
                   },
                   error: (err) => {
                     console.log('Inference error', err);
+                    // Ensure stuck "inProgress" frame summaries are released even on hard failures.
+                    // Without this, transient VLM outages (e.g., restarts) can leave UI permanently stuck.
+                    this.$emitter.emit(PipelineEvents.FRAME_CAPTION_COMPLETE, {
+                      stateId,
+                      frameIds: queryData.map((data) => data.frameData.frameId),
+                      caption:
+                        'Caption unavailable due temporary model connectivity issue.',
+                    });
                   },
                 }),
               );
@@ -264,6 +276,36 @@ export class ChunkingService {
       this.$emitter.emit(PipelineEvents.CHUNK_SEARCH_EMBEDDINGS, payload);
     }
     this.$emitter.emit(PipelineEvents.FRAME_CAPTION_COMPLETE, payload);
+  }
+
+  private async imageInferenceWithRetry(
+    prompt: string,
+    imageUrls: string[],
+    stateId: string,
+    frameIds: string[],
+  ): Promise<string | null> {
+    let attempt = 0;
+
+    while (attempt < this.maxCaptionRetries) {
+      attempt += 1;
+      try {
+        return await this.$vlm.imageInference(prompt, imageUrls);
+      } catch (error) {
+        Logger.warn(
+          `VLM caption attempt ${attempt}/${this.maxCaptionRetries} failed for state ${stateId}, frames ${frameIds.join('#')}`,
+        );
+
+        if (attempt >= this.maxCaptionRetries) {
+          throw error;
+        }
+
+        // Exponential backoff for transient container/network startup gaps.
+        const delayMs = Math.min(1000 * 2 ** (attempt - 1), 10000);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+
+    return null;
   }
 
   private getAudioTranscripts(
@@ -373,7 +415,7 @@ export class ChunkingService {
     const queueKey = frameIds.join('#');
 
     const processingIndex = this.processing.findIndex(
-      (el) => el.stateId == stateId && queueKey === queueKey,
+      (el) => el.stateId == stateId && el.queueKey === queueKey,
     );
 
     if (processingIndex > -1) {
