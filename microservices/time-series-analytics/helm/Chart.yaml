@@ -30,6 +30,8 @@ type: application
 # Example: If the release date is February 2, 2026:
 #   version: 2026.0.0-20260202-weekly-helm
 #   values.yaml -> images.weekly_build_date: "20260202"
+# For release candidate builds, before pushing helm charts to a chart repository:
+# 1. Update this version to format: 2026.0.0-rcX-helm where X is the release candidate number
 version: 2026.0.0-rc1-helm
 
 # This is the version number of the application being deployed. This version number should be
@@ -37,10 +39,7 @@ version: 2026.0.0-rc1-helm
 # follow Semantic Versioning. They should reflect the version the application is using.
 # It is recommended to use it with quotes.
 #
-# For weekly build, before pushing helm charts to a chart repository:
-# 1. Update this appVersion to match the chart version above (same date format)
-# 2. Ensure this matches the version field above: 2026.0.0-<date>-weekly-helm
-#
-# Example: If the release date is February 2, 2026:
-#   appVersion: "2026.0.0-20260202-weekly-helm"
+# For weekly builds and release candidate builds, before pushing helm charts to a chart repository:
+# 1. Update this appVersion to match the chart version above
+
 appVersion: "2026.0.0-rc1-helm"
