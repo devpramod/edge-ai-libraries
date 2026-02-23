@@ -28,6 +28,7 @@ The detailed documentation to help you get started, configure, and deploy the sa
 - **Deployment**
   - [How to Build from Source](./docs/user-guide/build-from-source.md): How to build from source code.
   - [How to Deploy with Helm](./docs/user-guide/deploy-with-helm.md): How to deploy using the Helm chart.
+  - [Gaudi Freeze Reproducibility](./freeze/README.md): One-command reproducible Gaudi setup with automated health and API smoke verification.
 
 - **API Reference**
   - [API Reference](./docs/user-guide/api-reference.md): Comprehensive reference for the available REST API endpoints.
